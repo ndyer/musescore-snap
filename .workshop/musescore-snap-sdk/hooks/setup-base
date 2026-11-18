@@ -1,0 +1,26 @@
+#!/bin/bash
+# setup-base hook of the musescore-snap-sdk SDK. Runs as root when the SDK is
+# installed (workshop launch) and when its revision changes (workshop refresh),
+# so the setup happens automatically on every fresh workshop. Everything here is
+# idempotent, because a refresh can run it again.
+set -uo pipefail
+
+# snapcraft, classic, is the builder the build/clean actions drive in
+# destructive mode. The rest are strict and go in one snap install, which is
+# idempotent: already-installed snaps are reported and skipped.
+snap install snapcraft --classic
+
+# git is used by snapcraft's version-generator plugin (git describe) in some
+# setups, and by nothing else here. shellcheck and yamllint back the lint
+# action; python3-yaml is what the in-workshop `workshop` action runner imports
+# to read the workshop definition. The base image has python3 but not PyYAML.
+# The hook runs as root, so apt is invoked directly.
+#
+# build-essential and pkg-config are the C/C++ toolchain the destructive-mode
+# build needs. snapcraft's cmake plugin only pulls in `gcc` (C), not `g++`, and
+# neither the snap's build-packages nor the kde-neon-6 extension provides a C++
+# compiler; upstream expects the build host to supply one. MuseScore is C++, so
+# without g++ its cmake configure fails with "No CMAKE_CXX_COMPILER could be
+# found".
+apt-get update && apt-get install -y \
+    git shellcheck yamllint python3-yaml build-essential pkg-config

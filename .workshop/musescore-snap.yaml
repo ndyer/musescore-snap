@@ -1,0 +1,57 @@
+name: musescore-snap
+base: ubuntu@24.04
+sdks:
+  # The only SDK: an in-project one that installs snapcraft and the lint/runner
+  # dependencies (setup-base), and the in-workshop `workshop` action runner
+  # (setup-project). See .workshop/musescore-snap-sdk/hooks/.
+  - name: project-musescore-snap-sdk
+actions:
+  build: |
+    cd /project
+    # destructive-mode builds on the workshop's own host, which is the point of
+    # the workshop: the base (ubuntu@24.04) matches the snap's core24 base.
+    sudo snapcraft pack --destructive-mode "$@"
+  clean: |
+    cd /project
+    sudo snapcraft clean --destructive-mode
+  install: |
+    cd /project
+    # Build timestamps, not version strings, identify the latest local artifact.
+    newest=""
+    for candidate in ./musescore_*_amd64.snap; do
+      [[ -f ${candidate} ]] || continue
+      if [[ -z ${newest} || ${candidate} -nt ${newest} ]]; then
+        newest="${candidate}"
+      fi
+    done
+    if [[ -z ${newest} ]]; then
+      echo "No MuseScore snap found in /project; run workshop run build first." >&2
+      exit 1
+    fi
+    echo "Installing ${newest}"
+    # pass --devmode to install the strict snap without confinement, for debugging
+    sudo snap install --dangerous "$@" "${newest}"
+  stats: |
+    cd /project
+    # What the last build produced, and where the space went. Guarded with
+    # compgen so the action still works before the first build: errexit is set,
+    # so a bare `du parts/*` with no match would abort the action.
+    if compgen -G 'parts/*' > /dev/null; then
+      du -sh parts/* 2>/dev/null | sort -rh | head -20
+    else
+      echo "No parts/ build tree yet; run workshop run build."
+    fi
+    if compgen -G 'prime/*' > /dev/null; then
+      du -sh prime/* 2>/dev/null | sort -rh
+    else
+      echo "No prime/ tree yet; run workshop run build."
+    fi
+    ls -l --block-size=M ./musescore_*_amd64.snap 2>/dev/null \
+      || echo "No built snap yet; run workshop run build."
+  lint: |
+    cd /project
+    shellcheck -x .workshop/musescore-snap-sdk/hooks/*
+    python3 -m py_compile .workshop/musescore-snap-sdk/workshop
+    yamllint -d '{extends: relaxed, rules: {line-length: {max: 140}}}' \
+      snap/snapcraft.yaml .workshop/musescore-snap.yaml \
+      .workshop/musescore-snap-sdk/sdk.yaml

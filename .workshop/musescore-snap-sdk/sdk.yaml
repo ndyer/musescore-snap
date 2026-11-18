@@ -1,0 +1,15 @@
+name: musescore-snap-sdk
+version: "0.1"
+summary: Build tooling for the musescore snap workshop
+description: |
+  In-project SDK that carries the build tooling for the musescore snap: the
+  setup-base hook installs snapcraft (classic, the destructive-mode builder),
+  the workshop runner's Python dependencies and the lint tools; the
+  setup-project hook installs the in-workshop `workshop` action runner. It
+  plugs the desktop interface so the installed snap can reach the host display
+  server when launched from inside the workshop.
+plugs:
+  # Exposes the host display server (X11/Wayland). Auto-connects to the
+  # system SDK's single system:desktop slot; no explicit connections: needed.
+  desktop:
+    interface: desktop

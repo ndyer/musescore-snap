@@ -2,3 +2,8 @@ parts/
 prime/
 stage/
 *.snap
+.craft/
+snap/.snapcraft/
+.workshop.lock
+__pycache__/
+*.pyc

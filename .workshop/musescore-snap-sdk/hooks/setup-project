@@ -1,0 +1,12 @@
+#!/bin/bash
+# setup-project hook of the musescore-snap-sdk SDK. Runs at every launch and
+# after every applied workshop refresh, after the project is mounted and
+# auto-connect has finished. It only installs the in-workshop action runner,
+# which lives in the project and therefore needs /project mounted to be seen.
+set -euo pipefail
+
+# Install the workshop runner, so that `workshop run <action>` works from any
+# directory inside the workshop. Bash is the interpreter (Workshop runs each
+# action as `bash -e -o pipefail -c ...`); the runner resolves the project from
+# its own path under /project, so the symlink target must stay under /project.
+sudo ln -sfn /project/.workshop/musescore-snap-sdk/workshop /usr/local/bin/workshop
