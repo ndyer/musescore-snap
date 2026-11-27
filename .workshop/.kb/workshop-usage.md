@@ -53,3 +53,20 @@ snap reach X11/Wayland when launched with `snap run musescore` from inside it.
   the built snap.
 - `lint` — shellcheck on the SDK hooks, `py_compile` on the runner, and yamllint on
   `snap/snapcraft.yaml`, the workshop definition and the SDK manifest.
+
+## Destructive mode only (no LXD)
+
+Every `snapcraft` invocation must pass `--destructive-mode`; the actions above already
+do. The workshop host is the build host, which is the point of basing it on
+`ubuntu@24.04`.
+
+The `lxd` snap is deliberately **not** installed in this workshop. Without it,
+snapcraft cannot fall back to building inside an LXD container, so a stray
+`snapcraft`/`snapcraft clean` run that omits `--destructive-mode` errors out instead of
+silently starting a nested LXD build environment. Running LXD inside the workshop is
+undesirable: snapcraft implements non-destructive builds as an LXD "buildd" base
+instance, and killing the client mid-build leaves that container running and burning
+CPU until it is stopped by hand.
+
+If a flagless `snapcraft` run ever appears to hang or to want LXD, do not reinstall it;
+correct the command to use `--destructive-mode` instead.
