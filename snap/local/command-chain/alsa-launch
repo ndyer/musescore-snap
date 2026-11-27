@@ -1,0 +1,51 @@
+#!/bin/bash
+# MuseScore ALSA launcher shim.
+#
+# Position in the chain (see `snapcraft.yaml`, apps.musescore.command-chain):
+#
+#   gpu-2404-wrapper -> desktop-launch -> alsa-launch -> usr/bin/mscore
+#
+# `desktop-launch` sources the kf6-core24 runtime launcher
+# (desktop-launch6), which ends with `exec "$@"`. By placing this script after
+# `desktop-launch` in the chain we therefore run *after* that launcher has
+# finished exporting its environment and *before* the real app binary.
+#
+# Why this is needed:
+#
+#   The kf6-core24 launcher does
+#       export ALSA_CONFIG_PATH="$SNAP_DESKTOP_RUNTIME/etc/asound.conf"
+#   and that asound.conf defines only pcm.!default and ctl.!default (PulseAudio).
+#   When ALSA_CONFIG_PATH is set, libasound uses that file as the *entire*
+#   configuration and never falls back to /usr/share/alsa/alsa.conf. The
+#   sequencer definitions (seq.hw / seq.default) live in alsa.conf, so every
+#   snd_seq_open() call fails with:
+#       ALSA lib seq.c:935:(snd_seq_open_noupdate) Unknown SEQ hw
+#   MuseScore uses the ALSA sequencer for MIDI input, so the Audio & MIDI
+#   preferences page ends up with no MIDI devices.
+#
+# Fix: repoint ALSA_CONFIG_PATH at a tiny file that first includes the real
+# alsa.conf (sequencer and every other device) and then the runtime asound.conf
+# (so the PulseAudio default still wins for playback).
+set -eu
+
+runtime="${SNAP_DESKTOP_RUNTIME:-$SNAP/kf6}"
+
+merged=""
+for dir in "${SNAP_USER_DATA:-}" "${SNAP_DATA:-}" "${XDG_RUNTIME_DIR:-}" /tmp; do
+    [ -n "$dir" ] || continue
+    [ -w "$dir" ] || continue
+    merged="$dir/alsa-musescore.conf"
+    break
+done
+[ -n "$merged" ] || { echo "alsa-launch: no writable directory for merged config" >&2; exec "$@"; }
+
+{
+    printf '<%s/usr/share/alsa/alsa.conf>\n' "$runtime"
+    if [ -e "$runtime/etc/asound.conf" ]; then
+        printf '<%s/etc/asound.conf>\n' "$runtime"
+    fi
+} > "$merged"
+
+export ALSA_CONFIG_PATH="$merged"
+
+exec "$@"

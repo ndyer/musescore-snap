@@ -32,6 +32,13 @@ apps:
     desktop: usr/share/applications/org.musescore.MuseScore.desktop
     common-id: org.musescore.MuseScore
     extensions: [kde-neon-6]
+    # Snapcraft appends this *after* the entries contributed by the kde-neon-6
+    # extension, so the effective chain is:
+    #   gpu-2404-wrapper -> desktop-launch -> alsa-launch -> usr/bin/mscore
+    # alsa-launch must run after desktop-launch because the kf6 runtime launcher
+    # (sourced by desktop-launch) exports ALSA_CONFIG_PATH, which we override.
+    command-chain:
+      - snap/command-chain/alsa-launch
     plugs:
       - alsa
       - cups
@@ -52,8 +59,16 @@ plugs:
 layout:
   /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/alsa-lib:
     symlink: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/alsa-lib
+  /usr/share/alsa:
+    symlink: $SNAP/kf6/usr/share/alsa
 
 parts:
+  alsa-launch:
+    plugin: dump
+    source: snap/local/command-chain
+    organize:
+      alsa-launch: snap/command-chain/alsa-launch
+
   musescore-app:
     plugin: cmake
     source: https://github.com/musescore/MuseScore.git
