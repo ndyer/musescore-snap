@@ -73,6 +73,18 @@ parts:
     plugin: cmake
     source: https://github.com/musescore/MuseScore.git
     source-tag: v$SNAPCRAFT_PROJECT_VERSION
+    # Qt 6.11 compatibility backport (see snap/patches/ for details).
+    #
+    # The kde-neon-6 extension builds and runs against kf6-core24, which ships
+    # Qt 6.11.2 -- newer than the "SUPPORTS_UP_TO 6.10" ceiling of the v4.7.x
+    # series. On Qt 6.11 every Preferences page fails to instantiate (its
+    # `height: parent.height` binding is evaluated while `parent` is still null,
+    # so Qt.createComponent(...).createObject() returns null) and the pane
+    # renders empty. Upstream fixed this in musescore/MuseScore b9cafb63 as part
+    # of the Qt 6.11 port; that commit is absent from the v4.7.x branch.
+    override-pull: |
+      craftctl default
+      git apply -v "$CRAFT_PROJECT_DIR/snap/patches/qt611-preferences-instantiation.patch"
     cmake-parameters:
       - -DCMAKE_INSTALL_PREFIX=/usr
       - -DCMAKE_BUILD_TYPE=RelWithDebInfo

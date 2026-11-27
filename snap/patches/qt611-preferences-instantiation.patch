@@ -1,0 +1,44 @@
+From 6ce1fb10a99ab22504a7b6cfcae7b046fbb5dfb9 Mon Sep 17 00:00:00 2001
+From: MuseScore Snap <snap@example.invalid>
+Date: Fri, 27 Nov 2026 12:10:08 +0000
+Subject: [PATCH] Qt 6.11: guard preference page instantiation
+
+Backport of upstream musescore/MuseScore b9cafb63 ("Fix Preferences apply silently discarding changes when a page fails to instantiate", fixes #33841).
+
+kf6-core24 ships Qt 6.11.2, newer than the SUPPORTS_UP_TO 6.10 ceiling of the v4.7.x series. On Qt 6.11, PreferencesDialog.qml's Qt.createComponent(...).createObject(stack, ...) returns null because each page's `height: parent.height` binding is evaluated while `parent` is still null, so every preferences page fails to instantiate and the pane renders empty.
+
+Upstream: b9cafb63ca6f63c06e7287b95e258546cf64bcd3
+---
+ src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml | 2 +-
+ src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml   | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
+index 7098b75d82..aac6ef53e3 100644
+--- a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
++++ b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
+@@ -182,7 +182,7 @@ StyledDialogView {
+                 for (var i in pages) {
+                     var page = pages[i]
+                     var obj = root.prv.pagesObjects[page.id]
+-                    ok &= obj.apply()
++                    ok = obj && ok & obj.apply()
+                 }
+ 
+                 if (ok) {
+diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
+index 39003a9bc2..eb1c693001 100644
+--- a/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
++++ b/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
+@@ -27,7 +27,7 @@ import Muse.UiComponents
+ 
+ Rectangle {
+     id: root
+-    height: parent.height
++    height: parent ? parent.height : 0
+     color: ui.theme.backgroundSecondaryColor
+ 
+     default property alias contentData: content.data
+-- 
+2.43.0
+
